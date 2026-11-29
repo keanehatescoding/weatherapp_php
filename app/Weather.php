@@ -82,7 +82,7 @@ class Weather {
             $ips = array_map('trim', explode(',', $xff));
             for ($i = count($ips) - 1; $i >= 0; $i--) {
                 $ip = $ips[$i];
-                if ($ip === '' || filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE) === false) {
+                if ($ip === '' || filter_var($ip, FILTER_VALIDATE_IP) === false) {
                     continue;
                 }
                 if (in_array($ip, $trusted, true)) {
