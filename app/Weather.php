@@ -68,7 +68,7 @@ class Weather {
         $remote = $server['REMOTE_ADDR'] ?? 'unknown';
 
         $trusted = self::trustedProxies();
-        if ($trusted === [] || !in_array($remote, $trusted, true)) {
+        if ($trusted === [] || !self::isTrustedProxy($remote, $trusted)) {
             return $remote;
         }
 
@@ -85,7 +85,7 @@ class Weather {
                 if ($ip === '' || filter_var($ip, FILTER_VALIDATE_IP) === false) {
                     continue;
                 }
-                if (in_array($ip, $trusted, true)) {
+                if (self::isTrustedProxy($ip, $trusted)) {
                     continue; // trusted proxy hop, keep walking left
                 }
                 return $ip;
@@ -94,11 +94,32 @@ class Weather {
 
         $real = $server['HTTP_X_REAL_IP'] ?? '';
         if ($real !== '' && filter_var($real, FILTER_VALIDATE_IP) !== false
-            && !in_array($real, $trusted, true)) {
+            && !self::isTrustedProxy($real, $trusted)) {
             return $real;
         }
 
         return $remote;
+    }
+
+    /**
+     * Whether the given IP matches any trusted proxy entry, comparing packed
+     * (binary) addresses so equivalent textual forms (e.g. IPv6 zero
+     * compression) are treated as the same address.
+     *
+     * @param string[] $trusted
+     */
+    private static function isTrustedProxy(string $ip, array $trusted): bool {
+        $packed = @inet_pton($ip);
+        if ($packed === false) {
+            return false;
+        }
+        foreach ($trusted as $entry) {
+            $trustedPacked = @inet_pton($entry);
+            if ($trustedPacked !== false && $trustedPacked === $packed) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
