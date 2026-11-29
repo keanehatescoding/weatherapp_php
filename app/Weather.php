@@ -74,22 +74,27 @@ class Weather {
 
         $xff = $server['HTTP_X_FORWARDED_FOR'] ?? '';
         if ($xff !== '') {
-            // X-Forwarded-For is client, proxy1, proxy2...; the original client
-            // is the first public IP walking back from the end.
-            $ips = array_reverse(array_map('trim', explode(',', $xff)));
-            foreach ($ips as $ip) {
-                if (filter_var(
-                    $ip,
-                    FILTER_VALIDATE_IP,
-                    FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE
-                ) !== false) {
-                    return $ip;
+            // X-Forwarded-For is client, proxy1, proxy2... (left to right).
+            // Walk from the right (the hop closest to us) and skip any
+            // trusted proxies, so a spoofed leftmost entry can never override
+            // the address a trusted proxy actually recorded. The first
+            // non-trusted, valid IP we encounter is the real client.
+            $ips = array_map('trim', explode(',', $xff));
+            for ($i = count($ips) - 1; $i >= 0; $i--) {
+                $ip = $ips[$i];
+                if ($ip === '' || filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE) === false) {
+                    continue;
                 }
+                if (in_array($ip, $trusted, true)) {
+                    continue; // trusted proxy hop, keep walking left
+                }
+                return $ip;
             }
         }
 
         $real = $server['HTTP_X_REAL_IP'] ?? '';
-        if ($real !== '' && filter_var($real, FILTER_VALIDATE_IP) !== false) {
+        if ($real !== '' && filter_var($real, FILTER_VALIDATE_IP) !== false
+            && !in_array($real, $trusted, true)) {
             return $real;
         }
 
