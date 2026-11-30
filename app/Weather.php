@@ -68,32 +68,58 @@ class Weather {
         $remote = $server['REMOTE_ADDR'] ?? 'unknown';
 
         $trusted = self::trustedProxies();
-        if ($trusted === [] || !in_array($remote, $trusted, true)) {
+        if ($trusted === [] || !self::isTrustedProxy($remote, $trusted)) {
             return $remote;
         }
 
         $xff = $server['HTTP_X_FORWARDED_FOR'] ?? '';
         if ($xff !== '') {
-            // X-Forwarded-For is client, proxy1, proxy2...; the original client
-            // is the first public IP walking back from the end.
-            $ips = array_reverse(array_map('trim', explode(',', $xff)));
-            foreach ($ips as $ip) {
-                if (filter_var(
-                    $ip,
-                    FILTER_VALIDATE_IP,
-                    FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE
-                ) !== false) {
-                    return $ip;
+            // X-Forwarded-For is client, proxy1, proxy2... (left to right).
+            // Walk from the right (the hop closest to us) and skip any
+            // trusted proxies, so a spoofed leftmost entry can never override
+            // the address a trusted proxy actually recorded. The first
+            // non-trusted, valid IP we encounter is the real client.
+            $ips = array_map('trim', explode(',', $xff));
+            for ($i = count($ips) - 1; $i >= 0; $i--) {
+                $ip = $ips[$i];
+                if ($ip === '' || filter_var($ip, FILTER_VALIDATE_IP) === false) {
+                    continue;
                 }
+                if (self::isTrustedProxy($ip, $trusted)) {
+                    continue; // trusted proxy hop, keep walking left
+                }
+                return $ip;
             }
         }
 
         $real = $server['HTTP_X_REAL_IP'] ?? '';
-        if ($real !== '' && filter_var($real, FILTER_VALIDATE_IP) !== false) {
+        if ($real !== '' && filter_var($real, FILTER_VALIDATE_IP) !== false
+            && !self::isTrustedProxy($real, $trusted)) {
             return $real;
         }
 
         return $remote;
+    }
+
+    /**
+     * Whether the given IP matches any trusted proxy entry, comparing packed
+     * (binary) addresses so equivalent textual forms (e.g. IPv6 zero
+     * compression) are treated as the same address.
+     *
+     * @param string[] $trusted
+     */
+    private static function isTrustedProxy(string $ip, array $trusted): bool {
+        $packed = @inet_pton($ip);
+        if ($packed === false) {
+            return false;
+        }
+        foreach ($trusted as $entry) {
+            $trustedPacked = @inet_pton($entry);
+            if ($trustedPacked !== false && $trustedPacked === $packed) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
