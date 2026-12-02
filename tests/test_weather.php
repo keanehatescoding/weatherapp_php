@@ -35,16 +35,22 @@ try {
 }
 
 // --- Forecast renders One Call 3.0 daily data ---
+$today     = time();
 $tomorrow  = strtotime('+1 day', time());
 $dayAfter = strtotime('+2 days', time());
 $sample = [
+    // displayForecast skips "today" (array index 0); the first rendered day
+    // must be tomorrow, so the fixture needs a today slot ahead of it.
+    ['dt' => $today, 'temp' => ['min' => 14, 'max' => 16], 'weather' => [['description' => 'light rain', 'icon' => '10d']]],
     ['dt' => $tomorrow, 'temp' => ['min' => 18, 'max' => 22], 'weather' => [['description' => 'clear sky', 'icon' => '01d']]],
     ['dt' => $dayAfter, 'temp' => ['min' => 19, 'max' => 23], 'weather' => [['description' => 'few clouds', 'icon' => '02d']]],
 ];
 $out = Forecast::displayForecast($sample);
 check(str_contains($out, '7-Day Forecast'), 'forecast contains 7-day heading');
 check(str_contains($out, '🌤️') || str_contains($out, '☀️'), 'forecast contains an emoji');
-check(str_contains($out, '°/'), 'forecast shows temp range');
+check(str_contains($out, '°C/'), 'forecast shows temp range with the °C unit');
+$imperialOut = Forecast::displayForecast($sample, 0, '°F');
+check(str_contains($imperialOut, '22°F/18°F'), 'forecast renders the imperial unit when °F is requested');
 
 // --- Forecast day-of-week label honours tzOffset (regression: a location's
 // UTC offset can push `dt` across the UTC day boundary, e.g. late-UTC
