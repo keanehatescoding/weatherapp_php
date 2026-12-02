@@ -35,9 +35,13 @@ try {
 }
 
 // --- Forecast renders One Call 3.0 daily data ---
+$today     = time();
 $tomorrow  = strtotime('+1 day', time());
 $dayAfter = strtotime('+2 days', time());
 $sample = [
+    // displayForecast skips "today" (array index 0); the first rendered day
+    // must be tomorrow, so the fixture needs a today slot ahead of it.
+    ['dt' => $today, 'temp' => ['min' => 14, 'max' => 16], 'weather' => [['description' => 'light rain', 'icon' => '10d']]],
     ['dt' => $tomorrow, 'temp' => ['min' => 18, 'max' => 22], 'weather' => [['description' => 'clear sky', 'icon' => '01d']]],
     ['dt' => $dayAfter, 'temp' => ['min' => 19, 'max' => 23], 'weather' => [['description' => 'few clouds', 'icon' => '02d']]],
 ];
