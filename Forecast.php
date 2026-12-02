@@ -20,9 +20,12 @@ class Forecast {
      * @param int   $tzOffset  Location UTC offset in seconds, so the day-of-week
      *                         label reflects the local day `dt` represents
      *                         (mirrors Hourly::displayHourly and Alerts::displayAlerts).
+     * @param string $deg      Temperature unit suffix ('°C' or '°F'); the forecast
+     *                         must honour the same unit preference as the current
+     *                         conditions and hourly panels.
      * @return string HTML markup (sanitized).
      */
-    public static function displayForecast(array $daily, int $tzOffset = 0): string {
+    public static function displayForecast(array $daily, int $tzOffset = 0, string $deg = '°C'): string {
         if ($daily === []) {
             return '';
         }
@@ -53,7 +56,7 @@ class Forecast {
             $html .= '<h6 class="fw-bold text-dark mb-2">' . esc($dayName) . '</h6>';
             $html .= '<div class="weather-emoji mb-2" style="font-size: 2.5rem;">' . $emoji . '</div>';
             $html .= '<p class="mb-1 text-dark"><strong>'
-                . esc((int) $tempMax) . '°/' . esc((int) $tempMin) . '°</strong></p>';
+                . esc((int) $tempMax) . $deg . '/' . esc((int) $tempMin) . $deg . '</strong></p>';
             $html .= '<p class="small text-muted mb-0">' . esc(ucfirst($desc)) . '</p>';
             $html .= '</div>';
             $html .= '</div>';

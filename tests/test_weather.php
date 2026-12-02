@@ -44,7 +44,9 @@ $sample = [
 $out = Forecast::displayForecast($sample);
 check(str_contains($out, '7-Day Forecast'), 'forecast contains 7-day heading');
 check(str_contains($out, '🌤️') || str_contains($out, '☀️'), 'forecast contains an emoji');
-check(str_contains($out, '°/'), 'forecast shows temp range');
+check(str_contains($out, '°C/'), 'forecast shows temp range with the °C unit');
+$imperialOut = Forecast::displayForecast($sample, 0, '°F');
+check(str_contains($imperialOut, '22°F/18°F'), 'forecast renders the imperial unit when °F is requested');
 
 // --- Forecast day-of-week label honours tzOffset (regression: a location's
 // UTC offset can push `dt` across the UTC day boundary, e.g. late-UTC
