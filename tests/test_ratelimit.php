@@ -97,5 +97,66 @@ check(
 
 @unlink($rlFile2);
 
+// --- clientIp(): trusted-proxy resolution (security-critical; it decides the
+// per-IP rate-limit key, so a bug here is both a spoofing and a DoS risk).
+// These tests drive the public static clientIp() by manipulating $_SERVER and
+// the TRUSTED_PROXIES env var, with no network involved. ---
+$origServer  = $_SERVER;
+$origTrusted = getenv('TRUSTED_PROXIES');
+
+function setServerVars(array $overrides): void {
+    foreach ($overrides as $k => $v) {
+        if ($v === null) { unset($_SERVER[$k]); }
+        else { $_SERVER[$k] = $v; }
+    }
+}
+
+// No trusted proxies configured -> REMOTE_ADDR wins; XFF/X-Real-IP are ignored.
+putenv('TRUSTED_PROXIES=');
+setServerVars(['REMOTE_ADDR' => '203.0.113.5', 'HTTP_X_FORWARDED_FOR' => '1.2.3.4', 'HTTP_X_REAL_IP' => null]);
+check(Weather::clientIp() === '203.0.113.5', 'clientIp: no trusted proxies -> REMOTE_ADDR wins over XFF');
+
+// Trusted immediate peer, single client in XFF -> that client is returned.
+putenv('TRUSTED_PROXIES=10.0.0.1');
+setServerVars(['REMOTE_ADDR' => '10.0.0.1', 'HTTP_X_FORWARDED_FOR' => '198.51.100.7', 'HTTP_X_REAL_IP' => null]);
+check(Weather::clientIp() === '198.51.100.7', 'clientIp: trusted peer -> client from X-Forwarded-For');
+
+// A spoofed leftmost XFF entry must not override the address the proxy recorded.
+setServerVars(['HTTP_X_FORWARDED_FOR' => '9.9.9.9, 198.51.100.8']);
+check(Weather::clientIp() === '198.51.100.8', 'clientIp: spoofed leftmost XFF entry is ignored');
+
+// Multiple trusted proxy hops are skipped when walking right-to-left.
+putenv('TRUSTED_PROXIES=10.0.0.1,10.0.0.2');
+setServerVars(['REMOTE_ADDR' => '10.0.0.2', 'HTTP_X_FORWARDED_FOR' => '198.51.100.9, 10.0.0.1', 'HTTP_X_REAL_IP' => null]);
+check(Weather::clientIp() === '198.51.100.9', 'clientIp: multiple trusted hops are skipped');
+
+// X-Real-IP is used when there is no X-Forwarded-For.
+putenv('TRUSTED_PROXIES=10.0.0.1');
+setServerVars(['REMOTE_ADDR' => '10.0.0.1', 'HTTP_X_FORWARDED_FOR' => null, 'HTTP_X_REAL_IP' => '198.51.100.10']);
+check(Weather::clientIp() === '198.51.100.10', 'clientIp: falls back to X-Real-IP when XFF is absent');
+
+// An untrusted peer cannot spoof its client IP via XFF.
+setServerVars(['REMOTE_ADDR' => '203.0.113.20', 'HTTP_X_FORWARDED_FOR' => '1.2.3.4', 'HTTP_X_REAL_IP' => null]);
+check(Weather::clientIp() === '203.0.113.20', 'clientIp: untrusted peer -> XFF is ignored');
+
+// Reserved-range (TEST-NET) client IPs are valid and must be accepted (regression #11).
+setServerVars(['REMOTE_ADDR' => '10.0.0.1', 'HTTP_X_FORWARDED_FOR' => '192.0.2.5', 'HTTP_X_REAL_IP' => null]);
+check(Weather::clientIp() === '192.0.2.5', 'clientIp: reserved-range client IP is accepted');
+
+// IPv6 trusted proxy is matched across equivalent textual forms (zero compression).
+putenv('TRUSTED_PROXIES=2001:db8::1');
+setServerVars(['REMOTE_ADDR' => '2001:db8:0:0:0:0:0:1', 'HTTP_X_FORWARDED_FOR' => '198.51.100.11', 'HTTP_X_REAL_IP' => null]);
+check(Weather::clientIp() === '198.51.100.11', 'clientIp: IPv6 trusted proxy matched across textual forms');
+
+// When every XFF hop is a trusted proxy, fall back to REMOTE_ADDR.
+putenv('TRUSTED_PROXIES=10.0.0.1');
+setServerVars(['REMOTE_ADDR' => '10.0.0.1', 'HTTP_X_FORWARDED_FOR' => '10.0.0.1', 'HTTP_X_REAL_IP' => null]);
+check(Weather::clientIp() === '10.0.0.1', 'clientIp: all-trusted XFF falls back to REMOTE_ADDR');
+
+// Restore the globals we mutated so later tests are unaffected.
+$_SERVER = $origServer;
+if ($origTrusted === false) { putenv('TRUSTED_PROXIES='); }
+else { putenv('TRUSTED_PROXIES=' . $origTrusted); }
+
 echo "\n" . ($failures === 0 ? "ALL RATE-LIMIT TESTS PASSED\n" : "$failures FAILURE(S)\n");
 exit($failures === 0 ? 0 : 1);
