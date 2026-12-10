@@ -2,7 +2,7 @@
     "name": "WeatherApp",
     "short_name": "WeatherApp",
     "description": "Current conditions and a 7-day forecast for any city.",
-    "start_url": "./index.html",
+    "start_url": "./",
     "scope": "./",
     "display": "standalone",
     "background_color": "#87ceeb",

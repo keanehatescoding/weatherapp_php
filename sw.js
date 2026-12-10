@@ -1,16 +1,16 @@
 'use strict';
 
 /**
- * Minimal app-shell service worker: caches the static UI (HTML/CSS/JS/icons)
+ * Minimal app-shell service worker: caches the UI shell (page/CSS/JS/icons)
  * so the search form still loads offline. Weather data itself always needs
  * a live network round-trip (rate limiting, CSRF, fresh data), so logic.php
  * and csrf.php are intentionally left untouched here.
  */
 
-const CACHE_NAME = 'weatherapp-shell-v1';
+const CACHE_NAME = 'weatherapp-shell-v2';
 const SHELL_URLS = [
 	'./',
-	'./index.html',
+	'./index.php',
 	'./styles.css',
 	'./sanitize.js',
 	'./manifest.webmanifest',
@@ -65,17 +65,23 @@ self.addEventListener('fetch', function (event) {
 	}
 
 	if (request.mode === 'navigate') {
+		const navUrl = new URL(request.url);
+		const isShellNavigation = navUrl.origin === self.location.origin
+			&& (navUrl.pathname.endsWith('/') || navUrl.pathname.endsWith('/index.php'));
 		event.respondWith(
 			fetch(request)
 				.then(function (response) {
-					if (response.ok) {
+					// Refresh the cached shell only from the shell itself: caching
+					// every successful navigation (e.g. a JSON endpoint opened
+					// directly) under the shell key would break offline startup.
+					if (response.ok && isShellNavigation) {
 						const copy = response.clone();
-						caches.open(CACHE_NAME).then(function (cache) { cache.put('./index.html', copy); });
+						caches.open(CACHE_NAME).then(function (cache) { cache.put('./index.php', copy); });
 					}
 					return response;
 				})
 				.catch(function () {
-					return caches.match('./index.html').then(function (cached) {
+					return caches.match('./index.php').then(function (cached) {
 						return cached || new Response(
 							'<h1>You are offline</h1><p>WeatherApp needs a network connection to fetch weather data.</p>',
 							{ headers: { 'Content-Type': 'text/html; charset=utf-8' } }

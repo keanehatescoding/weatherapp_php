@@ -7,6 +7,7 @@ $finder = PhpCsFixer\Finder::create()
     ->in([__DIR__ . '/app', __DIR__ . '/tests'])
     ->append([
         __FILE__,
+        __DIR__ . '/index.php',
         __DIR__ . '/logic.php',
         __DIR__ . '/csrf.php',
         __DIR__ . '/utils.php',

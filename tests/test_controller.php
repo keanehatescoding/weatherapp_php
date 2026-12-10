@@ -100,6 +100,20 @@ check($code === 405, 'GET /logic.php returns 405');
 [$code, $body] = req($base, $cookie, 'POST', '/logic.php', ['city' => 'Nairobi']);
 check($code === 403, 'POST without CSRF token returns 403');
 
+// 2b) No-JS path: index.php embeds a CSRF token server-side, so a plain
+//     full-page form POST (no X-Requested-With) can pass the CSRF check.
+[$code, $body] = req($base, $cookie, 'GET', '/');
+check($code === 200, 'GET / serves the search page');
+$embeddedToken = preg_match('/name="csrf"[^>]*value="([^"]+)"/', $body, $m) === 1 ? $m[1] : null;
+check($embeddedToken !== null && $embeddedToken !== '', 'search page embeds a CSRF token for the no-JS form');
+if ($embeddedToken !== null) {
+    [$code, $body] = req($base, $cookie, 'POST', '/logic.php', ['city' => 'Nairobi', 'csrf' => $embeddedToken]);
+    check(
+        $code === 400 && str_contains($body, 'API key is not configured'),
+        'no-JS full-page POST passes the CSRF check'
+    );
+}
+
 // Get a valid token for the rest.
 $token = tokenFor($base, $cookie);
 

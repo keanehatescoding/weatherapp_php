@@ -189,7 +189,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 }
 
 // ---------------------------------------------------------------------------
-// AJAX mode: when the request asks for JSON (used by index.html via fetch),
+// AJAX mode: when the request asks for JSON (used by index.php via fetch),
 // return only the result fragment instead of the full HTML page.
 // ---------------------------------------------------------------------------
 $acceptsJson = ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'XMLHttpRequest'
@@ -237,7 +237,7 @@ if (!headers_sent()) {
 			<div class="col-md-10 col-lg-8">
 				<!-- Back Button -->
 				<div class="mb-4">
-					<a href="index.html" class="btn btn-outline-primary">
+					<a href="index.php" class="btn btn-outline-primary">
 						← Back to Search
 					</a>
 				</div>
