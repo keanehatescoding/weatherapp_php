@@ -1,3 +1,13 @@
+<?php
+declare(strict_types=1);
+
+require_once __DIR__ . '/app/Weather.php';
+
+// Embed a per-session CSRF token server-side so the search form still works
+// as a plain full-page POST when JavaScript is disabled. sanitize.js fetches
+// a fresh token from csrf.php again before AJAX submits.
+$csrfToken = Weather::csrfToken();
+?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -27,7 +37,7 @@
         <div class="card shadow-lg border-0 search-container">
             <div class="card-body p-4">
                 <form action="logic.php" method="POST">
-                    <input type="hidden" name="csrf" id="csrf-token" value="">
+                    <input type="hidden" name="csrf" id="csrf-token" value="<?php echo Weather::esc($csrfToken); ?>">
                     <input type="hidden" name="lat" id="lat" value="">
                     <input type="hidden" name="lon" id="lon" value="">
                     <div class="mb-3">

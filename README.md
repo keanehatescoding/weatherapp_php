@@ -28,7 +28,8 @@ current coordinates.
   (sanitize.js) and the server (logic.php) using the same regular expression,
   and all output is HTML‑escaped to prevent XSS.
 - **CSRF protection** — state‑changing requests require a session‑bound CSRF
-  token (`csrf.php`).
+  token. `index.php` embeds it server‑side (so the no‑JS form works) and
+  `sanitize.js` refreshes it from `csrf.php` before AJAX submits.
 - **Security headers** — `Content-Security-Policy`, `X-Content-Type-Options`,
   and `X-Frame-Options`, plus `Cache-Control: no-store`.
 - **Rate limiting** — per‑IP limits (30 requests / 24h) enforced by a
@@ -128,7 +129,7 @@ reverse proxy in production.
 
 | Path | Purpose |
 |------|---------|
-| `index.html` | Search UI and unit toggle. |
+| `index.php` | Search UI and unit toggle (embeds the CSRF token for the no‑JS form). |
 | `sanitize.js` | Client‑side input sanitisation, CSRF token fetch, geolocation, AJAX. |
 | `logic.php` | Request controller (validation, rate limiting, rendering). |
 | `csrf.php` | Issues the per‑session CSRF token. |
