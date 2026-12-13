@@ -114,6 +114,27 @@ if ($embeddedToken !== null) {
     );
 }
 
+// 2c) The token-bearing search page must not be cacheable and must carry
+//     the same security headers logic.php sends on its full-page responses.
+$ch = curl_init($base . '/');
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_HEADER         => true,
+    CURLOPT_COOKIEJAR      => $cookie,
+    CURLOPT_COOKIEFILE     => $cookie,
+]);
+$headerResp = curl_exec($ch);
+curl_close($ch);
+$headerBlock = '';
+if (is_string($headerResp)) {
+    $headerParts = explode("\r\n\r\n", $headerResp, 2);
+    $headerBlock = $headerParts[0] ?? '';
+}
+check(stripos($headerBlock, 'Cache-Control: no-store') !== false, 'search page sends Cache-Control: no-store');
+check(stripos($headerBlock, 'X-Content-Type-Options: nosniff') !== false, 'search page sends X-Content-Type-Options: nosniff');
+check(stripos($headerBlock, 'X-Frame-Options: DENY') !== false, 'search page sends X-Frame-Options: DENY');
+check(stripos($headerBlock, "Content-Security-Policy: default-src 'self'") !== false, 'search page sends a self-only CSP');
+
 // Get a valid token for the rest.
 $token = tokenFor($base, $cookie);
 
