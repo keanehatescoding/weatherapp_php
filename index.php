@@ -22,7 +22,7 @@ if (!headers_sent()) {
         . "default-src 'self'; "
         . "style-src 'self' https://cdn.jsdelivr.net https://api.fontshare.com 'unsafe-inline'; "
         . "script-src 'self' https://cdn.jsdelivr.net; "
-        . "font-src 'self' https://api.fontshare.com; "
+        . "font-src 'self' https://api.fontshare.com https://cdn.fontshare.com; "
         . "img-src 'self' data:; "
         . "connect-src 'self'");
 }
