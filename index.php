@@ -7,6 +7,25 @@ require_once __DIR__ . '/app/Weather.php';
 // as a plain full-page POST when JavaScript is disabled. sanitize.js fetches
 // a fresh token from csrf.php again before AJAX submits.
 $csrfToken = Weather::csrfToken();
+
+// This page embeds a per-session CSRF token, so it must never be stored by
+// shared/heuristic HTTP caches (a cached copy could serve a stale token or
+// one bound to another session). Mirror the security headers logic.php
+// sends on its full-page responses.
+if (!headers_sent()) {
+    header('Content-Type: text/html; charset=utf-8');
+    header('Cache-Control: no-store, no-cache, must-revalidate');
+    header('Pragma: no-cache');
+    header('X-Content-Type-Options: nosniff');
+    header('X-Frame-Options: DENY');
+    header('Content-Security-Policy: '
+        . "default-src 'self'; "
+        . "style-src 'self' https://cdn.jsdelivr.net https://api.fontshare.com 'unsafe-inline'; "
+        . "script-src 'self' https://cdn.jsdelivr.net; "
+        . "font-src 'self' https://api.fontshare.com https://cdn.fontshare.com; "
+        . "img-src 'self' data:; "
+        . "connect-src 'self'");
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
