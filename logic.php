@@ -115,8 +115,8 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
         }
         $weatherHtml .= '<div class="row text-center g-0">';
         $weatherHtml .= '<div class="col-6 mb-2">';
-        $weatherHtml .= '<p class="mb-1"><strong>Temperature:</strong> ' . Weather::esc(round((float)($current['temp'] ?? 0))) . $deg . '</p>';
-        $weatherHtml .= '<p class="mb-1"><strong>Feels like:</strong> ' . Weather::esc(round((float)($current['feels_like'] ?? 0))) . $deg . '</p>';
+        $weatherHtml .= '<p class="mb-1"><strong>Temperature:</strong> ' . Weather::esc((int)round((float)($current['temp'] ?? 0))) . $deg . '</p>';
+        $weatherHtml .= '<p class="mb-1"><strong>Feels like:</strong> ' . Weather::esc((int)round((float)($current['feels_like'] ?? 0))) . $deg . '</p>';
         $weatherHtml .= '<p class="mb-1"><strong>Humidity:</strong> ' . Weather::esc((int)($current['humidity'] ?? 0)) . '%</p>';
         $weatherHtml .= '<p class="mb-1"><strong>Weather:</strong> '
             . Weather::esc(ucfirst($weatherArr['description'] ?? '')) . '</p>';
