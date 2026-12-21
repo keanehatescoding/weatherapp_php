@@ -138,6 +138,12 @@ check(stripos($headerBlock, "Content-Security-Policy: default-src 'self'") !== f
 // Get a valid token for the rest.
 $token = tokenFor($base, $cookie);
 
+// 2d) Array-valued fields are rejected cleanly, not with a 500.
+[$code, $body] = req($base, $cookie, 'POST', '/logic.php', ['city' => 'Nairobi', 'csrf' => [$token]]);
+check($code === 403, 'array-valued csrf field returns 403, not 500');
+[$code, $body] = req($base, $cookie, 'POST', '/logic.php', ['city' => ['Nairobi'], 'csrf' => $token]);
+check($code === 400 && str_contains($body, 'You must enter a city'), 'array-valued city field returns 400, not 500');
+
 // 3) POST empty city -> 400 + message
 [$code, $body] = req($base, $cookie, 'POST', '/logic.php', ['city' => '', 'csrf' => $token]);
 check($code === 400 && str_contains($body, 'You must enter a city'), 'empty city rejected with 400');
@@ -255,6 +261,13 @@ check(str_contains($body, '3.5 m/s'), 'metric wind speed uses m/s');
 check($code === 200, 'stub happy path (imperial) returns 200');
 check(str_contains($body, '3.5 mph'), 'imperial wind speed uses mph');
 check(!str_contains($body, '3.5 m/s'), 'imperial response does not show m/s');
+
+[$code, $body] = req($ctlBase, $ctlCookie, 'POST', '/logic.php', ['city' => 'UpstreamDown', 'csrf' => $ctlToken]);
+check($code === 502, 'provider outage returns 502');
+check(str_contains($body, 'temporarily unavailable'), 'provider outage shows the user-safe message');
+
+[$code, $body] = req($ctlBase, $ctlCookie, 'POST', '/logic.php', ['city' => 'HtmlError', 'csrf' => $ctlToken]);
+check($code === 502 && str_contains($body, 'temporarily unavailable'), 'non-JSON provider error returns 502, not a generic 500');
 
 proc_terminate($ctlProc);
 proc_close($ctlProc);

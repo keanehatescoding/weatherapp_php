@@ -57,12 +57,16 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 } else {
     try {
         // CSRF protection (token issued by csrf.php, embedded by JS).
-        if (!Weather::validateCsrf($_POST['csrf'] ?? null)) {
+        // Array-valued fields (e.g. csrf[]=x) would otherwise raise a
+        // TypeError / "Array to string conversion" and surface as a 500.
+        $csrf = $_POST['csrf'] ?? null;
+        if (!is_string($csrf) || !Weather::validateCsrf($csrf)) {
             throw new CsrfException('Security check failed. Refresh the page and try again.');
         }
 
         // Input handling — coordinates (geolocation) take precedence over city.
-        $city = trim((string)($_POST['city'] ?? ''));
+        $rawCity = $_POST['city'] ?? '';
+        $city = is_string($rawCity) ? trim($rawCity) : '';
         $lat  = filter_var($_POST['lat'] ?? '', FILTER_VALIDATE_FLOAT);
         $lon  = filter_var($_POST['lon'] ?? '', FILTER_VALIDATE_FLOAT);
         $usingCoords = $lat !== false && $lon !== false
@@ -172,6 +176,10 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     } catch (CsrfException $e) {
         $statusCode = 403;
         Weather::log('CSRF validation failed', $ip);
+        $content .= Weather::errorAlert($e->getMessage());
+    } catch (UpstreamException $e) {
+        // The provider failed, not the client: 502, not 400/500.
+        $statusCode = 502;
         $content .= Weather::errorAlert($e->getMessage());
     } catch (UserFacingException $e) {
         $statusCode = 400;

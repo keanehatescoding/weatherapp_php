@@ -16,6 +16,8 @@
  * Special city names let tests exercise error mapping:
  *   NotFoundCity -> 404 (city not found)
  *   BadKey       -> 401 (rejected API key)
+ *   UpstreamDown -> 503 with a JSON error body (provider outage)
+ *   HtmlError    -> 502 with a non-JSON HTML body (e.g. a proxy error page)
  */
 
 $uri  = $_SERVER['REQUEST_URI'] ?? '/stub-api.php';
@@ -84,6 +86,17 @@ if (str_contains($path, '/geo/1.0/direct')) {
     if ($city === 'BadKey') {
         http_response_code(401);
         echo json_encode(['cod' => 401, 'message' => 'Invalid API key']);
+        exit;
+    }
+    if ($city === 'UpstreamDown') {
+        http_response_code(503);
+        echo json_encode(['cod' => 503, 'message' => 'Service Unavailable']);
+        exit;
+    }
+    if ($city === 'HtmlError') {
+        http_response_code(502);
+        header('Content-Type: text/html');
+        echo '<html><body><h1>502 Bad Gateway</h1></body></html>';
         exit;
     }
     echo json_encode(geoResponse($city));

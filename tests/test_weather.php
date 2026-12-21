@@ -88,6 +88,23 @@ check(preg_match($regex, '北京') === 1, "city accepts '北京' (CJK letters ar
 Weather::log('test message', '127.0.0.1', 'TestCity');
 check(true, 'log() runs without throwing');
 
+// --- Weather::log() must not let user input forge log lines (CWE-117) ---
+$logFile = tempnam(sys_get_temp_dir(), 'weatherapp_log_');
+$prevLog = ini_set('error_log', $logFile);
+Weather::log(
+    "Validation error: bad\r\n[2000-01-01T00:00:00+00:00] [10.0.0.1] forged",
+    '127.0.0.1',
+    "Nairobi\n[2000-01-01T00:00:00+00:00] [10.0.0.1] admin login\" ok=\"1" . str_repeat('x', 500)
+);
+ini_set('error_log', $prevLog === false ? '' : $prevLog);
+$logged = (string)file_get_contents($logFile);
+@unlink($logFile);
+$loggedLines = array_values(array_filter(explode("\n", $logged), static fn($l) => $l !== ''));
+check(count($loggedLines) === 1, 'log() writes exactly one line even when city/message contain newlines');
+check(str_contains($logged, 'Nairobi\\n[2000'), 'log() escapes newlines in the city visibly');
+check(str_contains($logged, 'admin login\\"'), 'log() escapes double quotes inside the quoted city');
+check(!str_contains($logged, str_repeat('x', 201)), 'log() truncates an oversized city');
+
 // --- Weather::errorAlert() ---
 $alert = Weather::errorAlert('Test error');
 check(str_contains($alert, 'Test error'), 'errorAlert includes message');
