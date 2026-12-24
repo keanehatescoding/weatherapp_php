@@ -109,6 +109,56 @@ try {
 }
 check($keyRejected, 'fetchByCity("BadKey") throws user-safe "key rejected"');
 
+// 4b) Provider failures map to a user-safe UpstreamException (-> 502), not a
+//     bare RuntimeException (-> generic 500) or a client-blaming 4xx, and
+//     never echo the request URL / API key.
+$upstreamCases = [
+    'UpstreamDown' => [$weather, 'UpstreamDown', 'provider 503 with JSON body'],
+    'HtmlError'    => [$weather, 'HtmlError', 'provider 502 with non-JSON body'],
+    'unreachable'  => [new Weather('203.0.113.9', 'TEST_KEY', 'http://127.0.0.1:1', 'metric'), 'Nairobi', 'unreachable provider'],
+];
+foreach ($upstreamCases as [$w, $city, $label]) {
+    $caught = null;
+    try {
+        $w->fetchByCity($city);
+    } catch (Throwable $e) {
+        $caught = $e;
+    }
+    check($caught instanceof UpstreamException, "$label throws UpstreamException");
+    check(
+        $caught !== null && str_contains($caught->getMessage(), 'temporarily unavailable')
+            && !str_contains($caught->getMessage(), 'TEST_KEY'),
+        "$label message is user-safe"
+    );
+}
+$unreachableCoords = null;
+try {
+    (new Weather('203.0.113.9', 'TEST_KEY', 'http://127.0.0.1:1', 'metric'))->fetchByCoords(1.0, 2.0);
+} catch (Throwable $e) {
+    $unreachableCoords = $e;
+}
+check($unreachableCoords instanceof UpstreamException, 'fetchByCoords against an unreachable provider throws UpstreamException');
+
+// 4c) Transport and decode failures log the stage and diagnostic, not the search.
+$logFile = tempnam(sys_get_temp_dir(), 'weatherapp_log_');
+$prevLog = ini_set('error_log', $logFile);
+$offline = new Weather('203.0.113.9', 'TEST_KEY', 'http://127.0.0.1:1', 'metric');
+foreach ([[$offline, 'PrivateTown'], [$weather, 'HtmlError']] as [$w, $city]) {
+    try {
+        $w->fetchByCity($city);
+    } catch (UpstreamException $e) {
+        // Expected; only the log output matters here.
+    }
+}
+ini_set('error_log', $prevLog === false ? '' : $prevLog);
+$logged = (string)file_get_contents($logFile);
+@unlink($logFile);
+check(substr_count($logged, 'Geocode API request failed: ') === 2, 'request failures are logged with their stage');
+check(
+    !str_contains($logged, 'city=') && !str_contains($logged, 'PrivateTown') && !str_contains($logged, 'HtmlError'),
+    'request failure log entries omit the searched city'
+);
+
 // 5) Geolocation: fetchByCoords reverse-geocodes a label and returns weather.
 $threw2 = false;
 try {

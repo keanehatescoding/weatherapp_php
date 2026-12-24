@@ -24,6 +24,13 @@ class CsrfException extends UserFacingException {}
  */
 class UserFacingException extends RuntimeException {}
 
+/**
+ * The upstream weather provider failed (unreachable, timed out, returned a
+ * 5xx/429 or a non-JSON body). The message is user-safe; the controller maps
+ * it to 502 Bad Gateway rather than blaming the client with a 4xx.
+ */
+class UpstreamException extends UserFacingException {}
+
 /** Centralised API interaction + caching logic. */
 class Weather {
     /** @var int max requests per IP per window */
@@ -36,6 +43,8 @@ class Weather {
     const API_CONNECT_TIMEOUT = 6;
     /** @var int cached-result TTL in seconds */
     const CACHE_TTL         = 600;
+    /** @var int max bytes of the (user-supplied) city kept in a log line */
+    const LOG_CITY_MAX      = 200;
 
     /** Absolute base path for on-disk rate-limit + cache storage. */
     private static function baseDir(): string {
@@ -180,10 +189,11 @@ class Weather {
      * array the controller can render directly.
      *
      * @return array{name:string,country:string,state:string,lat:float,lon:float,timezone:string,timezone_offset:int,current:array,hourly:array,daily:array,alerts:array}
-     * @throws UserFacingException on API key/quota/city-not-found/transport errors.
+     * @throws UserFacingException on API key/city-not-found errors.
+     * @throws UpstreamException on quota/transport/provider errors.
      */
     public function fetchByCity(string $city): array {
-        [$gStatus, $geo] = self::fetchJson($this->geocodeUrl($city));
+        [$gStatus, $geo] = $this->fetchApi($this->geocodeUrl($city), 'geocode');
         if ($gStatus !== 200) {
             $this->throwApiError($gStatus, $geo, $city, 'geocode');
         }
@@ -206,7 +216,8 @@ class Weather {
      * geolocation feature). Best-effort reverse geocoding provides a label.
      *
      * @return array{name:string,country:string,state:string,lat:float,lon:float,timezone:string,timezone_offset:int,current:array,hourly:array,daily:array,alerts:array}
-     * @throws UserFacingException on API key/quota/transport errors.
+     * @throws UserFacingException on API key errors.
+     * @throws UpstreamException on quota/transport/provider errors.
      */
     public function fetchByCoords(float $lat, float $lon): array {
         $name = '';
@@ -234,7 +245,7 @@ class Weather {
      * @throws UserFacingException
      */
     private function fetchOneCall(float $lat, float $lon, string $name, string $country, string $state, string $ctx): array {
-        [$oStatus, $one] = self::fetchJson($this->oneCallUrl($lat, $lon));
+        [$oStatus, $one] = $this->fetchApi($this->oneCallUrl($lat, $lon), 'onecall');
         if ($oStatus !== 200) {
             $this->throwApiError($oStatus, $one, $ctx, 'onecall');
         }
@@ -257,6 +268,29 @@ class Weather {
     }
 
     /**
+     * fetchJson() for the request path: transport failures and non-JSON
+     * bodies (e.g. a proxy's HTML 502 page) become a user-safe
+     * UpstreamException instead of escaping as a bare RuntimeException,
+     * which the controller could only report as a generic 500. The searched
+     * city is deliberately left out of the log entry.
+     *
+     * @return array{0:int,1:array}
+     * @throws UpstreamException
+     */
+    private function fetchApi(string $url, string $stage): array {
+        try {
+            return self::fetchJson($url);
+        } catch (RuntimeException $e) {
+            Weather::log(ucfirst($stage) . ' API request failed: ' . $e->getMessage(), $this->ip);
+            throw new UpstreamException(
+                'Weather service is temporarily unavailable. Please try again later.',
+                0,
+                $e
+            );
+        }
+    }
+
+    /**
      * Map an upstream API error status to a user-safe exception.
      *
      * @throws UserFacingException
@@ -274,12 +308,34 @@ class Weather {
         if ($status === 404 || $status === 400) {
             throw new UserFacingException('City not found. Please check the spelling and try again.');
         }
+        if ($status === 429 || $status >= 500) {
+            throw new UpstreamException('Weather service is temporarily unavailable. Please try again later.');
+        }
         throw new UserFacingException('Weather service is temporarily unavailable. Please try again later.');
     }
 
+    /**
+     * Write one structured line to the error log.
+     *
+     * $city is raw user input on the validation-error path and $message can
+     * carry upstream/exception text, so control characters, quotes and
+     * backslashes are escaped: a submitted city containing a newline must
+     * not be able to forge extra log entries (CWE-117).
+     */
     public static function log(string $message, string $ip = 'unknown', string $city = ''): void {
-        $ctx = $city !== '' ? " city=\"$city\"" : '';
-        error_log(sprintf('[%s] [%s]%s %s', date('c'), $ip, $ctx, $message));
+        $ctx = '';
+        if ($city !== '') {
+            if (strlen($city) > self::LOG_CITY_MAX) {
+                $city = substr($city, 0, self::LOG_CITY_MAX) . '...';
+            }
+            $ctx = ' city="' . self::logEscape($city) . '"';
+        }
+        error_log(sprintf('[%s] [%s]%s %s', date('c'), self::logEscape($ip), $ctx, self::logEscape($message)));
+    }
+
+    /** Escape control characters, double quotes and backslashes for a log line. */
+    private static function logEscape(string $value): string {
+        return addcslashes($value, "\0..\37\177\"\\");
     }
 
     /**
