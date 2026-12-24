@@ -139,6 +139,26 @@ try {
 }
 check($unreachableCoords instanceof UpstreamException, 'fetchByCoords against an unreachable provider throws UpstreamException');
 
+// 4c) Transport and decode failures log the stage and diagnostic, not the search.
+$logFile = tempnam(sys_get_temp_dir(), 'weatherapp_log_');
+$prevLog = ini_set('error_log', $logFile);
+$offline = new Weather('203.0.113.9', 'TEST_KEY', 'http://127.0.0.1:1', 'metric');
+foreach ([[$offline, 'PrivateTown'], [$weather, 'HtmlError']] as [$w, $city]) {
+    try {
+        $w->fetchByCity($city);
+    } catch (UpstreamException $e) {
+        // Expected; only the log output matters here.
+    }
+}
+ini_set('error_log', $prevLog === false ? '' : $prevLog);
+$logged = (string)file_get_contents($logFile);
+@unlink($logFile);
+check(substr_count($logged, 'Geocode API request failed: ') === 2, 'request failures are logged with their stage');
+check(
+    !str_contains($logged, 'city=') && !str_contains($logged, 'PrivateTown') && !str_contains($logged, 'HtmlError'),
+    'request failure log entries omit the searched city'
+);
+
 // 5) Geolocation: fetchByCoords reverse-geocodes a label and returns weather.
 $threw2 = false;
 try {

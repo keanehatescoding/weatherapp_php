@@ -193,7 +193,7 @@ class Weather {
      * @throws UpstreamException on quota/transport/provider errors.
      */
     public function fetchByCity(string $city): array {
-        [$gStatus, $geo] = $this->fetchApi($this->geocodeUrl($city), $city, 'geocode');
+        [$gStatus, $geo] = $this->fetchApi($this->geocodeUrl($city), 'geocode');
         if ($gStatus !== 200) {
             $this->throwApiError($gStatus, $geo, $city, 'geocode');
         }
@@ -245,7 +245,7 @@ class Weather {
      * @throws UserFacingException
      */
     private function fetchOneCall(float $lat, float $lon, string $name, string $country, string $state, string $ctx): array {
-        [$oStatus, $one] = $this->fetchApi($this->oneCallUrl($lat, $lon), $ctx, 'onecall');
+        [$oStatus, $one] = $this->fetchApi($this->oneCallUrl($lat, $lon), 'onecall');
         if ($oStatus !== 200) {
             $this->throwApiError($oStatus, $one, $ctx, 'onecall');
         }
@@ -271,16 +271,17 @@ class Weather {
      * fetchJson() for the request path: transport failures and non-JSON
      * bodies (e.g. a proxy's HTML 502 page) become a user-safe
      * UpstreamException instead of escaping as a bare RuntimeException,
-     * which the controller could only report as a generic 500.
+     * which the controller could only report as a generic 500. The searched
+     * city is deliberately left out of the log entry.
      *
      * @return array{0:int,1:array}
      * @throws UpstreamException
      */
-    private function fetchApi(string $url, string $ctx, string $stage): array {
+    private function fetchApi(string $url, string $stage): array {
         try {
             return self::fetchJson($url);
         } catch (RuntimeException $e) {
-            Weather::log(ucfirst($stage) . ' API request failed: ' . $e->getMessage(), $this->ip, $ctx);
+            Weather::log(ucfirst($stage) . ' API request failed: ' . $e->getMessage(), $this->ip);
             throw new UpstreamException(
                 'Weather service is temporarily unavailable. Please try again later.',
                 0,
