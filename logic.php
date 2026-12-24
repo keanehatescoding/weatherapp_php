@@ -198,6 +198,12 @@ if ($acceptsJson) {
     if (!headers_sent()) {
         header('Content-Type: application/json');
         header('Cache-Control: no-store, no-cache, must-revalidate');
+        header('Pragma: no-cache');
+        header('X-Content-Type-Options: nosniff');
+        header('X-Frame-Options: DENY');
+        header('Content-Security-Policy: '
+            . "default-src 'none'; "
+            . "frame-ancestors 'none'");
         http_response_code($statusCode);
     }
     echo json_encode(['status' => $statusCode, 'html' => $content]);
