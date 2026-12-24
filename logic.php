@@ -66,7 +66,10 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
         // Input handling — coordinates (geolocation) take precedence over city.
         $rawCity = $_POST['city'] ?? '';
-        $city = is_string($rawCity) ? trim($rawCity) : '';
+        if (!is_string($rawCity)) {
+            throw new InvalidArgumentException('You must enter a city.');
+        }
+        $city = trim($rawCity);
         $lat  = filter_var($_POST['lat'] ?? '', FILTER_VALIDATE_FLOAT);
         $lon  = filter_var($_POST['lon'] ?? '', FILTER_VALIDATE_FLOAT);
         $usingCoords = $lat !== false && $lon !== false

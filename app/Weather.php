@@ -307,7 +307,10 @@ class Weather {
         if ($status === 404 || $status === 400) {
             throw new UserFacingException('City not found. Please check the spelling and try again.');
         }
-        throw new UpstreamException('Weather service is temporarily unavailable. Please try again later.');
+        if ($status === 429 || $status >= 500) {
+            throw new UpstreamException('Weather service is temporarily unavailable. Please try again later.');
+        }
+        throw new UserFacingException('Weather service is temporarily unavailable. Please try again later.');
     }
 
     /**

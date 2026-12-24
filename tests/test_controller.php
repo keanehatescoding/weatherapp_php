@@ -143,6 +143,8 @@ $token = tokenFor($base, $cookie);
 check($code === 403, 'array-valued csrf field returns 403, not 500');
 [$code, $body] = req($base, $cookie, 'POST', '/logic.php', ['city' => ['Nairobi'], 'csrf' => $token]);
 check($code === 400 && str_contains($body, 'You must enter a city'), 'array-valued city field returns 400, not 500');
+[$code, $body] = req($base, $cookie, 'POST', '/logic.php', ['city' => ['Nairobi'], 'lat' => '12.34', 'lon' => '56.78', 'csrf' => $token]);
+check($code === 400 && str_contains($body, 'You must enter a city'), 'array-valued city is rejected even with valid coordinates');
 
 // 3) POST empty city -> 400 + message
 [$code, $body] = req($base, $cookie, 'POST', '/logic.php', ['city' => '', 'csrf' => $token]);
@@ -268,6 +270,9 @@ check(str_contains($body, 'temporarily unavailable'), 'provider outage shows the
 
 [$code, $body] = req($ctlBase, $ctlCookie, 'POST', '/logic.php', ['city' => 'HtmlError', 'csrf' => $ctlToken]);
 check($code === 502 && str_contains($body, 'temporarily unavailable'), 'non-JSON provider error returns 502, not a generic 500');
+
+[$code, $body] = req($ctlBase, $ctlCookie, 'POST', '/logic.php', ['city' => 'Forbidden', 'csrf' => $ctlToken]);
+check($code === 400 && str_contains($body, 'temporarily unavailable'), 'other provider 4xx stays 400');
 
 proc_terminate($ctlProc);
 proc_close($ctlProc);

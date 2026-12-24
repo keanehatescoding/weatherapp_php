@@ -16,6 +16,7 @@
  * Special city names let tests exercise error mapping:
  *   NotFoundCity -> 404 (city not found)
  *   BadKey       -> 401 (rejected API key)
+ *   Forbidden    -> 403 (any other 4xx stays a client-facing 400)
  *   UpstreamDown -> 503 with a JSON error body (provider outage)
  *   HtmlError    -> 502 with a non-JSON HTML body (e.g. a proxy error page)
  */
@@ -86,6 +87,11 @@ if (str_contains($path, '/geo/1.0/direct')) {
     if ($city === 'BadKey') {
         http_response_code(401);
         echo json_encode(['cod' => 401, 'message' => 'Invalid API key']);
+        exit;
+    }
+    if ($city === 'Forbidden') {
+        http_response_code(403);
+        echo json_encode(['cod' => 403, 'message' => 'Forbidden']);
         exit;
     }
     if ($city === 'UpstreamDown') {
