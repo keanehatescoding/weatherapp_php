@@ -272,6 +272,9 @@ class Weather {
             throw new UserFacingException($message);
         }
         if ($status === 404 || $status === 400) {
+            if ($city === 'geolocation') {
+                throw new UserFacingException('Could not find weather for your location. Try searching by city name.');
+            }
             throw new UserFacingException('City not found. Please check the spelling and try again.');
         }
         throw new UserFacingException('Weather service is temporarily unavailable. Please try again later.');
