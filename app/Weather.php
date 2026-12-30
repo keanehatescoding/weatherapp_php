@@ -224,7 +224,7 @@ class Weather {
         if ($name === '') {
             $name = 'Your location';
         }
-        return $this->fetchOneCall($lat, $lon, $name, $country, '', 'geolocation');
+        return $this->fetchOneCall($lat, $lon, $name, $country, '', 'geolocation', true);
     }
 
     /**
@@ -233,10 +233,10 @@ class Weather {
      *
      * @throws UserFacingException
      */
-    private function fetchOneCall(float $lat, float $lon, string $name, string $country, string $state, string $ctx): array {
+    private function fetchOneCall(float $lat, float $lon, string $name, string $country, string $state, string $ctx, bool $isGeolocation = false): array {
         [$oStatus, $one] = self::fetchJson($this->oneCallUrl($lat, $lon));
         if ($oStatus !== 200) {
-            $this->throwApiError($oStatus, $one, $ctx, 'onecall');
+            $this->throwApiError($oStatus, $one, $ctx, 'onecall', $isGeolocation);
         }
         if (!is_array($one['current'] ?? null) || !is_array($one['daily'] ?? null)) {
             throw new UserFacingException('Weather service returned an unexpected response. Please try again later.');
@@ -261,8 +261,8 @@ class Weather {
      *
      * @throws UserFacingException
      */
-    private function throwApiError(int $status, array $payload, string $city, string $stage): void {
-        Weather::log(ucfirst($stage) . ' API HTTP ' . $status . ': ' . ($payload['message'] ?? ''), $this->ip, $city);
+    private function throwApiError(int $status, array $payload, string $query, string $stage, bool $isGeolocation = false): void {
+        Weather::log(ucfirst($stage) . ' API HTTP ' . $status . ': ' . ($payload['message'] ?? ''), $this->ip, $query);
         if ($status === 401) {
             $message = 'Weather API key was rejected by the provider. Verify your OPENWEATHERMAP_API_KEY';
             $message .= $stage === 'onecall'
@@ -272,6 +272,9 @@ class Weather {
             throw new UserFacingException($message);
         }
         if ($status === 404 || $status === 400) {
+            if ($isGeolocation) {
+                throw new UserFacingException('Could not find weather for your location. Try searching by city name.');
+            }
             throw new UserFacingException('City not found. Please check the spelling and try again.');
         }
         throw new UserFacingException('Weather service is temporarily unavailable. Please try again later.');
