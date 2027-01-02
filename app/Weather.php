@@ -329,7 +329,13 @@ class Weather {
         $ctx = '';
         if ($city !== '') {
             if (strlen($city) > self::LOG_CITY_MAX) {
-                $city = substr($city, 0, self::LOG_CITY_MAX) . '...';
+                // Back up over UTF-8 continuation bytes (10xxxxxx) so the
+                // cut never splits a multibyte character.
+                $cut = self::LOG_CITY_MAX;
+                while ($cut > 0 && (ord($city[$cut]) & 0xC0) === 0x80) {
+                    $cut--;
+                }
+                $city = substr($city, 0, $cut) . '...';
             }
             $ctx = ' city="' . self::logEscape($city) . '"';
         }

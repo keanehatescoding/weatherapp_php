@@ -105,6 +105,17 @@ check(str_contains($logged, 'Nairobi\\n[2000'), 'log() escapes newlines in the c
 check(str_contains($logged, 'admin login\\"'), 'log() escapes double quotes inside the quoted city');
 check(!str_contains($logged, str_repeat('x', 201)), 'log() truncates an oversized city');
 
+// The 200-byte cut must not split a multibyte character: the leading 'a' puts
+// one two-byte 'é' across bytes 199-200.
+$logFile = tempnam(sys_get_temp_dir(), 'weatherapp_log_');
+$prevLog = ini_set('error_log', $logFile);
+Weather::log('test', '127.0.0.1', 'a' . str_repeat('é', 150));
+ini_set('error_log', $prevLog === false ? '' : $prevLog);
+$logged = (string)file_get_contents($logFile);
+@unlink($logFile);
+check(preg_match('//u', $logged) === 1, 'log() keeps a truncated multibyte city valid UTF-8');
+check(str_contains($logged, 'city="a' . str_repeat('é', 99) . '..."'), 'log() truncates at a character boundary');
+
 // --- Weather::errorAlert() ---
 $alert = Weather::errorAlert('Test error');
 check(str_contains($alert, 'Test error'), 'errorAlert includes message');
