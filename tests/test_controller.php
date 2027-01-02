@@ -135,6 +135,52 @@ check(stripos($headerBlock, 'X-Content-Type-Options: nosniff') !== false, 'searc
 check(stripos($headerBlock, 'X-Frame-Options: DENY') !== false, 'search page sends X-Frame-Options: DENY');
 check(stripos($headerBlock, "Content-Security-Policy: default-src 'self'") !== false, 'search page sends a self-only CSP');
 
+// 2d) csrf.php and AJAX JSON responses must also carry the security headers
+//     (README: "emitted on every response").
+$ch = curl_init($base . '/csrf.php');
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_HEADER         => true,
+    CURLOPT_COOKIEJAR      => $cookie,
+    CURLOPT_COOKIEFILE     => $cookie,
+]);
+$csrfResp = curl_exec($ch);
+curl_close($ch);
+$csrfHeaders = '';
+if (is_string($csrfResp)) {
+    $csrfParts = explode("\r\n\r\n", $csrfResp, 2);
+    $csrfHeaders = $csrfParts[0] ?? '';
+}
+check(stripos($csrfHeaders, 'X-Content-Type-Options: nosniff') !== false, 'csrf.php sends X-Content-Type-Options: nosniff');
+check(stripos($csrfHeaders, 'X-Frame-Options: DENY') !== false, 'csrf.php sends X-Frame-Options: DENY');
+check(stripos($csrfHeaders, "Content-Security-Policy: default-src 'none'") !== false, 'csrf.php sends a restrictive CSP');
+check(stripos($csrfHeaders, 'Cache-Control: no-store') !== false, 'csrf.php sends Cache-Control: no-store');
+
+$ch = curl_init($base . '/logic.php');
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_HEADER         => true,
+    CURLOPT_CUSTOMREQUEST  => 'GET',
+    CURLOPT_HTTPHEADER     => ['X-Requested-With: XMLHttpRequest'],
+    CURLOPT_COOKIEJAR      => $cookie,
+    CURLOPT_COOKIEFILE     => $cookie,
+]);
+$ajaxResp = curl_exec($ch);
+$ajaxCode = curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+curl_close($ch);
+$ajaxHeaders = '';
+$ajaxBody = '';
+if (is_string($ajaxResp)) {
+    $ajaxParts = explode("\r\n\r\n", $ajaxResp, 2);
+    $ajaxHeaders = $ajaxParts[0] ?? '';
+    $ajaxBody = $ajaxParts[1] ?? $ajaxParts[0];
+}
+check($ajaxCode === 405, 'AJAX GET /logic.php returns 405');
+check(stripos($ajaxHeaders, 'X-Content-Type-Options: nosniff') !== false, 'AJAX error response sends X-Content-Type-Options: nosniff');
+check(stripos($ajaxHeaders, 'X-Frame-Options: DENY') !== false, 'AJAX error response sends X-Frame-Options: DENY');
+check(stripos($ajaxHeaders, "Content-Security-Policy: default-src 'none'") !== false, 'AJAX error response sends a restrictive CSP');
+check(str_contains($ajaxBody, '"status":405'), 'AJAX error response is JSON with status');
+
 // Get a valid token for the rest.
 $token = tokenFor($base, $cookie);
 

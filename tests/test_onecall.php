@@ -173,6 +173,17 @@ if (!$threw2) {
     check(is_array($meta2['daily']) && count($meta2['daily']) === 8, 'fetchByCoords returns 8 daily slots');
 }
 
+// 5b) Coordinate lookup 404 maps to a location-appropriate message (not "City not found").
+$coordNotFound = false;
+$coordMsg = '';
+try {
+    $weather->fetchByCoords(0.0, 0.0);
+} catch (UserFacingException $e) {
+    $coordMsg = $e->getMessage();
+    $coordNotFound = str_contains($coordMsg, 'location') && !str_contains($coordMsg, 'City not found');
+}
+check($coordNotFound, 'fetchByCoords 404 throws a location-appropriate message (not "City not found")');
+
 // 6) Hourly + Alerts rendering (pure functions, no network needed).
 $hourlyHtml = Hourly::displayHourly($meta['hourly'] ?? [], 10800, '°C');
 check(str_contains($hourlyHtml, 'Hourly Forecast'), 'Hourly::displayHourly renders a heading');

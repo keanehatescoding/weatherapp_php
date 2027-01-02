@@ -115,6 +115,13 @@ if (str_contains($path, '/geo/1.0/reverse')) {
 }
 
 if (str_contains($path, '/data/3.0/onecall')) {
+    $lat = isset($_GET['lat']) ? (float)$_GET['lat'] : null;
+    $lon = isset($_GET['lon']) ? (float)$_GET['lon'] : null;
+    if ($lat === 0.0 && $lon === 0.0) {
+        http_response_code(404);
+        echo json_encode(['cod' => '404', 'message' => 'not found']);
+        exit;
+    }
     echo json_encode(oneCallResponse());
     exit;
 }
